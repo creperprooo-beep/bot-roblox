@@ -1,5 +1,18 @@
-import requests, time
+import requests, time, os, threading
 from datetime import datetime, timezone
+from flask import Flask
+
+app = Flask(__name__)
+
+@app.route('/')
+def home():
+    return "Bot prendido we"
+
+def run_web():
+    port = int(os.environ.get("PORT", 10000))
+    app.run(host="0.0.0.0", port=port)
+
+threading.Thread(target=run_web, daemon=True).start()
 
 A = 80797193927529
 W = "https://discord.com/api/webhooks/1579343984432521277/l_RI-sMMoqkJgFnRvO84VzPs3W2GOakk7Uis8jsW3t-HqnWm8ZODatzNyLAGjZXTRmKB"
@@ -18,7 +31,7 @@ while True:
         nombre = d.get("Name", "Scary Bat Face")
         precio = det.get("CollectibleLowestResalePrice")
         hora = datetime.now(timezone.utc).strftime("%H:%M:%S")
-        print(f"{hora} Precio: {precio}")
+        print(f"{hora} Precio: {precio}", flush=True)
 
         if ultimo_precio is None:
             ultimo_precio = precio
@@ -32,7 +45,6 @@ while True:
             else:
                 titulo, color = "📈 ¡SUBIÓ EL PRECIO!", 5763719
 
-            print(f"Cambio: {ultimo_precio} -> {precio}")
             requests.post(W, json={
                 "embeds": [{
                     "title": titulo,
@@ -45,5 +57,5 @@ while True:
         time.sleep(10)
 
     except Exception as e:
-        print(f"Error: {e}")
+        print(f"Error: {e}", flush=True)
         time.sleep(10)
