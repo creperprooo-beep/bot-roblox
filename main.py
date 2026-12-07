@@ -17,58 +17,51 @@ while True:
         d = r.json()
         det = d.get("CollectiblesItemDetails") or {}
         nombre = d.get("Name", "Scary Bat Face")
-
-        # Precio del revendedor más barato, en tiempo real
         precio = det.get("CollectibleLowestResalePrice")
         product_id = det.get("CollectibleLowestAvailableResaleProductId")
 
         hora = datetime.now(timezone.utc).strftime("%H:%M:%S")
-        print(f"{hora} {nombre} | Precio: {precio}")
+        print(f"{hora} Precio: {precio} | ProductId: {product_id}")
 
         if ultimo_precio is None:
             ultimo_precio = precio
             ultimo_product_id = product_id
-            print(f"Inicio: {precio}")
             requests.post(W, json={
-                "content": f"✅ Bot prendido - **{nombre}** | Precio actual más barato: `{precio}` Robux"
+                "content": f"✅ Bot prendido - **{nombre}** | Precio actual: `{precio}` Robux"
             }, timeout=15)
 
-        # 1. SE VENDIÓ EL MÁS BARATO
-        # Si cambió el ProductId, significa que el de 994 ya se vendió
-        if product_id is not None and ultimo_product_id is not None and product_id != ultimo_product_id:
-            print(f"¡SE VENDIO POR {ultimo_precio}!")
+        # 1. VENTA DE VERDAD = cambió el ProductId Y el precio SUBIÓ
+        # Eso significa que el barato desapareció porque se compró
+        elif product_id != ultimo_product_id and precio is not None and ultimo_precio is not None and precio > ultimo_precio:
+            print(f"VENTA REAL: {ultimo_precio} -> {precio}")
             requests.post(W, json={
                 "embeds": [{
-                    "title": "📦 ¡SE VENDIÓ!",
+                    "title": "📦 ¡SE VENDIÓ DE VERDAD!",
                     "description": f"**{nombre}**\n\n📦 Se vendió por: `{ultimo_precio}` Robux\n💰 Nuevo precio más barato: `{precio}` Robux\n🕒 {hora} UTC\n🔗 https://www.roblox.com/catalog/{A}/",
                     "color": 5763719
                 }]
             }, timeout=15)
+            ultimo_precio = precio
             ultimo_product_id = product_id
 
-        # 2. BAJÓ DE PRECIO - ej: 995 -> 994
-        if precio is not None and ultimo_precio is not None and precio < ultimo_precio:
-            print(f"¡BAJO! {ultimo_precio} -> {precio}")
+        # 2. SOLO CAMBIÓ EL PRECIO, NO SE VENDIÓ
+        elif precio is not None and precio != ultimo_precio:
+            if precio < ultimo_precio:
+                titulo = "📉 ¡BAJÓ EL PRECIO!"
+                color = 15548997
+            else:
+                titulo = "📈 ¡SUBIÓ EL PRECIO!"
+                color = 5763719
+            print(f"Solo cambio precio: {ultimo_precio} -> {precio}")
             requests.post(W, json={
                 "embeds": [{
-                    "title": "📉 ¡BAJÓ EL PRECIO!",
-                    "description": f"**{nombre}**\n\n📉 Precio: `{ultimo_precio}` → `{precio}` Robux\n🕒 {hora} UTC\n🔗 https://www.roblox.com/catalog/{A}/",
-                    "color": 15548997
+                    "title": titulo,
+                    "description": f"**{nombre}**\n\n💰 Precio: `{ultimo_precio}` → `{precio}` Robux\n⚠️ No es venta, solo le cambiaron el precio\n🕒 {hora} UTC\n🔗 https://www.roblox.com/catalog/{A}/",
+                    "color": color
                 }]
             }, timeout=15)
             ultimo_precio = precio
-
-        # 3. SUBIÓ DE PRECIO - ej: 994 -> 995
-        if precio is not None and ultimo_precio is not None and precio > ultimo_precio:
-            print(f"¡SUBIO! {ultimo_precio} -> {precio}")
-            requests.post(W, json={
-                "embeds": [{
-                    "title": "📈 ¡SUBIÓ EL PRECIO!",
-                    "description": f"**{nombre}**\n\n📈 Precio: `{ultimo_precio}` → `{precio}` Robux\n🕒 {hora} UTC\n🔗 https://www.roblox.com/catalog/{A}/",
-                    "color": 5763719
-                }]
-            }, timeout=15)
-            ultimo_precio = precio
+            ultimo_product_id = product_id
 
         time.sleep(10)
 
