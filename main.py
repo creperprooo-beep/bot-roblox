@@ -4,78 +4,61 @@ from datetime import datetime, timezone
 A = 80797193927529
 W = "https://discord.com/api/webhooks/1579343984432521277/l_RI-sMMoqkJgFnRvO84VzPs3W2GOakk7Uis8jsW3t-HqnWm8ZODatzNyLAGjZXTRmKB"
 
-ultimo_precio = 0
-ventas_antes = 0
+ultimo_precio = None
+quedan_antes = None
 
 while True:
     try:
-        nombre = "Scary Bat Face"
-        bajo = None
-        ventas = None
-        quedan = None
-
-        # 1. LINK QUE SI JALA PARA TU ID - economy
-        r1 = requests.get(
+        r = requests.get(
             f"https://economy.roblox.com/v2/assets/{A}/details",
             headers={"User-Agent": "Mozilla/5.0"},
             timeout=15
         )
-        print(f"Economy Status: {r1.status_code}")
-        if r1.status_code == 200:
-            d1 = r1.json()
-            nombre = d1.get("Name", nombre)
-            ventas = d1.get("Sales", 0)
-            # Para UGC limited el precio viene en PriceInRobux o LowestPrice
-            bajo = d1.get("LowestPrice")
-            if bajo is None:
-                bajo = d1.get("PriceInRobux")
-            quedan = d1.get("Remaining")
-            print(f"Economy: {d1}")
-
-        # 2. INTENTAMOS CATALOG PARA EL PRECIO MAS BAJO REAL
-        try:
-            r2 = requests.post(
-                "https://catalog.roblox.com/v1/catalog/items/details",
-                json={"items": [{"itemType": "Asset", "id": A}]},
-                headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0"},
-                timeout=15
-            )
-            print(f"Catalog Status: {r2.status_code} - {r2.text[:500]}")
-            j2 = r2.json()
-            if "data" in j2 and len(j2["data"]) > 0:
-                d2 = j2["data"][0]
-                if d2.get("lowestPrice") is not None:
-                    bajo = d2.get("lowestPrice")
-                if d2.get("unitsAvailableForConsumption") is not None:
-                    quedan = d2.get("unitsAvailableForConsumption")
-        except Exception as e2:
-            print(f"Catalog fallo, seguimos con economy: {e2}")
+        d = r.json()
+        nombre = d.get("Name", "Scary Bat Face")
+        # ESTE ES EL CAMPO BUENO PARA UGC LIMITED
+        bajo = d.get("CollectibleLowestResalePrice")
+        if bajo is None:
+            bajo = d.get("LowestPrice")
+        if bajo is None:
+            bajo = d.get("PriceInRobux")
+        quedan = d.get("Remaining")
+        if quedan is None:
+            quedan = d.get("TotalQuantity")
+        ventas = d.get("Sales", 0)
 
         hora = datetime.now(timezone.utc).strftime("%H:%M:%S")
-        print(f"{hora} {nombre} | Precio: {bajo} | Ventas: {ventas} | Quedan: {quedan}")
+        print(f"{hora} {nombre} | Precio: {bajo} | Quedan: {quedan} | Ventas: {ventas}")
 
-        if ultimo_precio == 0:
+        if ultimo_precio is None:
             ultimo_precio = bajo
-            ventas_antes = ventas if ventas is not None else 0
-            print(f"Inicio: {nombre} | Precio: {bajo} | Ventas: {ventas}")
+            quedan_antes = quedan
+            print(f"Inicio: {nombre} | Precio: {bajo} | Quedan: {quedan}")
+            # Avisamos que ya arrancó para probar Discord
+            requests.post(W, json={
+                "content": f"✅ Bot prendido - **{nombre}** | Precio actual: `{bajo}` | Quedan: `{quedan}`"
+            }, timeout=15)
 
-        # SE VENDIO
-        if ventas is not None and ventas > ventas_antes:
+        # 1. SE VENDIO = bajaron los que quedan
+        if quedan is not None and quedan_antes is not None and quedan < quedan_antes:
+            vendidos = quedan_antes - quedan
+            print(f"{hora} ¡SE VENDIO! {quedan_antes} -> {quedan}")
             requests.post(W, json={
                 "embeds": [{
                     "title": "📦 ¡SE VENDIÓ UNO!",
-                    "description": f"**{nombre}**\n\n📦 Ventas: `{ventas_antes}` → `{ventas}`\n💰 Precio: `{bajo}` Robux\n📦 Quedan: `{quedan}`\n🕒 {hora} UTC",
+                    "description": f"**{nombre}**\n\n📦 Se vendieron: `{vendidos}`\n📦 Quedan: `{quedan}`\n💰 Precio: `{bajo}` Robux\n🕒 {hora} UTC",
                     "color": 5763719
                 }]
             }, timeout=15)
-            ventas_antes = ventas
+            quedan_antes = quedan
 
-        # CAMBIO PRECIO
+        # 2. CAMBIO EL PRECIO
         if bajo is not None and bajo != ultimo_precio:
+            print(f"{hora} ¡CAMBIO PRECIO! {ultimo_precio} -> {bajo}")
             requests.post(W, json={
                 "embeds": [{
                     "title": "💰 ¡CAMBIÓ EL PRECIO!",
-                    "description": f"**{nombre}**\n\n💰 Precio: `{ultimo_precio}` → `{bajo}` Robux\n📦 Ventas: `{ventas}`\n🕒 {hora} UTC\n🔗 https://www.roblox.com/catalog/{A}/",
+                    "description": f"**{nombre}**\n\n💰 Precio: `{ultimo_precio}` → `{bajo}` Robux\n📦 Quedan: `{quedan}`\n🕒 {hora} UTC\n🔗 https://www.roblox.com/catalog/{A}/",
                     "color": 16776960
                 }]
             }, timeout=15)
