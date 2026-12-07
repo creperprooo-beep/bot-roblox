@@ -2,7 +2,7 @@ import json,time
 import urllib.request as u
 
 A=80797193927529
-W="https://discord.com/api/webhooks/1579322619897847913/mw6R-PPBy-uKeaGUEvCA37RKFXidEFaGPqpQ_o8pPu4tuUrj5o9GPNefzicFK-YKyTqZ"
+W="https://discord.com/api/webhooks/1579340596001112174/0De2E6ZFex9hnQXuAO6FyzXZHoLkUK0UQbcnkSj3bSC2wjOgWdnSOaU3K57EN_yNyBBs"
 B="https://economy.roproxy.com"
 
 def pedir(l):
