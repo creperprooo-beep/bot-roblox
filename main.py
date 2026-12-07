@@ -1,48 +1,72 @@
-import json,time
-import urllib.request as u
+import requests, time
+from datetime import datetime, timezone
 
-A=80797193927529
-W="https://discord.com/api/webhooks/1579343984432521277/l_RI-sMMoqkJgFnRvO84VzPs3W2GOakk7Uis8jsW3t-HqnWm8ZODatzNyLAGjZXTRmKB"
-B="https://economy.roblox.com"
+A = "80797193927529"
+W = "https://discord.com/api/webhooks/1579343984432521277/l_RI-sMMoqkJgFnRvO84VzPs3W2GOakk7Uis8jsW3t-HqnWm8ZODatzNyLAGjZXTRmKB"
+B = "https://economy.roproxy.com"
+D = "https://economy.roblox.com"
 
-def pedir(l):
- r=u.Request(l)
- r.add_header("User-Agent","Mozilla/5.0")
- return json.loads(u.urlopen(r).read())
+v1 = 0
+ultimo_precio = 0
 
-def avisar(m):
- try:
-  d=json.dumps({"content":m}).encode()
-  r=u.Request(W,data=d)
-  r.add_header("Content-Type","application/json")
-  u.urlopen(r)
- except Exception as e:
-  print("Err Discord:",e)
+def pedir(u):
+    r = requests.get(u, headers={"User-Agent": "Mozilla/5.0"}, timeout=15)
+    if r.status_code != 200:
+        raise Exception(f"{r.status_code} en {u}")
+    return r.json()
 
-avisar("Bot conectado!")
-p1=-1
-v1=-1
+def f(n):
+    return f"{n:,}".replace(",", ".")
+
 while True:
- try:
-  d=pedir(f"{B}/v2/assets/{A}/details")
-  n=d.get("Name")
-  t=d.get("CollectiblesItemDetails") or {}
-  pr=t.get("CollectibleLowestResalePrice")
-  v=pedir(f"{B}/v1/assets/{A}/resale-data")
-  to=v.get("sales")
-  pts=v.get("priceDataPoints") or []
-  pv=pts[-1].get("value") if pts else 0
-  if p1==-1:
-   print(n,pr,to)
-   p1=pr
-   v1=to
-  elif to>v1:
-   print("SE VENDIO",pv)
-   avisar(f"SE VENDIO A {pv} robux!")
-   v1=to
-  else:
-   print(n,pr,to)
-  p1=pr
- except Exception as e:
-  print("Error:",e)
- time.sleep(10)
+    try:
+        # Detalles = precio y nombre
+        d = pedir(f"{D}/v2/assets/{A}/details")
+        nombre = d.get("Name")
+        bajo = d.get("LowestPrice")
+        prom = d.get("RecentAveragePrice")
+
+        # Ventas
+        try:
+            v = pedir(f"{B}/v1/assets/{A}/resale-data")
+            ventas = v.get("sales")
+        except:
+            ventas = v1
+
+        if v1 == 0 and ultimo_precio == 0:
+            v1 = ventas
+            ultimo_precio = bajo
+            print(f"Inicio: {nombre} | Ventas: {ventas} | Precio: {bajo}")
+        
+        hora = datetime.now(timezone.utc).strftime("%H:%M:%S")
+
+        # 1. SE VENDIO UNO
+        if ventas != v1:
+            ca = ventas - v1
+            print(f"{hora} ¡SE VENDIO! {v1} -> {ventas} ({ca:+})")
+            requests.post(W, json={
+                "embeds": [{
+                    "title": "📦 ¡SE VENDIÓ UNO!",
+                    "description": f"**{nombre}**\n\n📦 Ventas: `{f(v1)}` → `{f(ventas)}` ({ca:+})\n💰 Precio actual: `{f(bajo)}` Robux\n🕒 {hora} UTC",
+                    "color": 5763719
+                }]
+            }, timeout=15)
+            v1 = ventas
+
+        # 2. CAMBIO EL PRECIO
+        if bajo != ultimo_precio and bajo is not None:
+            print(f"{hora} ¡CAMBIO PRECIO! {ultimo_precio} -> {bajo}")
+            requests.post(W, json={
+                "embeds": [{
+                    "title": "💰 ¡CAMBIÓ EL PRECIO!",
+                    "description": f"**{nombre}**\n\n💰 Precio: `{f(ultimo_precio)}` → `{f(bajo)}` Robux\n📦 Ventas: `{f(ventas)}`\n🕒 {hora} UTC\n🔗 https://www.roblox.com/catalog/{A}/",
+                    "color": 16776960
+                }]
+            }, timeout=15)
+            ultimo_precio = bajo
+
+        time.sleep(15)
+
+    except Exception as e:
+        print(f"Error: {e}")
+        time.sleep(15)
