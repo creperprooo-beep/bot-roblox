@@ -2,23 +2,31 @@ import requests, time
 from datetime import datetime, timezone
 
 A = 80797193927529
-W = "https://discord.com/api/webhooks/1579343984432521277/l_RI-sMMoqkJgFnRvO84VzPs3W2GOakk7Uis8jsW3t-HqnWm8ZODatzNyLAGjZXTRmKB"
+W = "TU_WEBHOOK_AQUI"
 
 ultimo_precio = 0
 quedan_antes = 0
 
 while True:
     try:
-        r = requests.post(
-            "https://catalog.roblox.com/v1/catalog/items/details",
-            json={"items": [{"itemType": "Asset", "id": A}]},
-            headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0"},
+        # Link bueno para UGC Limited
+        r = requests.get(
+            f"https://apis.roblox.com/marketplace-items/v1/items/details?itemIds={A}&itemType=Asset",
+            headers={"User-Agent": "Mozilla/5.0"},
             timeout=15
         )
-        d = r.json()["data"][0]
+        print(f"Status: {r.status_code}")
+        j = r.json()
+        print(j)
+
+        d = j[0]
         nombre = d.get("name")
         bajo = d.get("lowestPrice")
+        # En este link las ventas / quedan vienen así:
         quedan = d.get("unitsAvailableForConsumption")
+        if quedan is None:
+            quedan = d.get("collectibleItemDetail", {}).get("unitsAvailableForConsumption") if d.get("collectibleItemDetail") else None
+
         hora = datetime.now(timezone.utc).strftime("%H:%M:%S")
         print(f"{hora} {nombre} | Precio: {bajo} | Quedan: {quedan}")
 
@@ -27,10 +35,9 @@ while True:
             quedan_antes = quedan
             print(f"Inicio: {nombre} | Precio: {bajo} | Quedan: {quedan}")
 
-        # 1. SE VENDIO UNO = bajaron los que quedan
-        if quedan is not None and quedan < quedan_antes:
+        # 1. SE VENDIO UNO
+        if quedan is not None and quedan_antes is not None and quedan < quedan_antes:
             vendidos = quedan_antes - quedan
-            print(f"{hora} ¡SE VENDIO! Quedan {quedan_antes} -> {quedan}")
             requests.post(W, json={
                 "embeds": [{
                     "title": "📦 ¡SE VENDIÓ UNO!",
@@ -42,7 +49,6 @@ while True:
 
         # 2. CAMBIO EL PRECIO
         if bajo is not None and bajo != ultimo_precio:
-            print(f"{hora} ¡CAMBIO PRECIO! {ultimo_precio} -> {bajo}")
             requests.post(W, json={
                 "embeds": [{
                     "title": "💰 ¡CAMBIÓ EL PRECIO!",
