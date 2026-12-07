@@ -2,7 +2,7 @@ import requests, time
 from datetime import datetime, timezone
 
 A = 80797193927529
-W = "TU_WEBHOOK_AQUI"
+W = "https://discord.com/api/webhooks/1579343984432521277/l_RI-sMMoqkJgFnRvO84VzPs3W2GOakk7Uis8jsW3t-HqnWm8ZODatzNyLAGjZXTRmKB"
 
 ultimo_precio = 0
 quedan_antes = 0
